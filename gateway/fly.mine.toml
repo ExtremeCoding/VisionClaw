@@ -1,0 +1,40 @@
+# Personal deployment of the VisionClaw gateway (fork: ExtremeCoding/VisionClaw).
+# Deploy with:  fly deploy -c fly.mine.toml   (from this folder)
+# Secrets (set with `fly secrets`, never in this file):
+#   ANTHROPIC_API_KEY, GATEWAY_TOKENS, GATEWAY_SERVICE_TOKEN, STATE_SECRET,
+#   LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET
+
+app = 'vc-gateway-extremecoding'
+primary_region = 'sjc'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  PORT = '8788'
+  PUBLIC_BASE_URL = 'https://vc-gateway-extremecoding.fly.dev'
+  # On the volume: maps each user to their Anthropic session, vault and memory
+  # store, so it has to survive redeploys.
+  STORE_PATH = '/data/gateway-store.json'
+  AGENT_MODEL = 'claude-sonnet-5'
+  AGENT_EFFORT = 'none'
+  QUICK_ANSWER_TIMEOUT_MS = '45000'
+  # Only the access codes in GATEWAY_TOKENS get in; no Google sign-up.
+  REGISTRATION_OPEN = 'false'
+
+[http_service]
+  internal_port = 8788
+  force_https = true
+  # Always on: in-flight task results are pushed over a held-open WebSocket.
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ['app']
+
+[[mounts]]
+  source = 'gateway_data'
+  destination = '/data'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '512mb'
